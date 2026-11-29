@@ -72,6 +72,7 @@ FFMPEG_BEFORE_OPTIONS = (
     " -reconnect 1 -reconnect_streamed 1"
     " -reconnect_on_network_error 1 -reconnect_on_http_error 5xx"
     " -reconnect_max_retries 3"
+    # -headers yt_dlp http_headers get appended later if found
 )
 
 
@@ -104,6 +105,7 @@ class Track:
     requested_by: Member = attrib(repr=False)
 
     streaming_url: str | None = attrib(repr=False, default=None)
+    ytdlp_headers: list[str] = attrib(repr=False, default=[])
     memoized_stream: SeekableAudioSource | None = attrib(init=False, default=None)
     already_played: bool = attrib(repr=False, default=False)
     stream_timestamp: float = attrib(init=False, repr=False, default=0.0)
@@ -111,6 +113,7 @@ class Track:
     @classmethod
     async def try_from_url(cls, url: str, requested_by: Member) -> Self | list[Self]:
         logger = logging.getLogger("yt-dlp")
+        headers = []
 
         def _extract():
             with yt_dlp.YoutubeDL(_ydl_opts(flat=True)) as ydl:
@@ -118,6 +121,14 @@ class Track:
 
         try:
             metadata = await aio.to_thread(_extract)
+            if metadata["http_headers"]:
+                # the $\r\n is for this
+                # https://superuser.com/questions/1399091/ffmpeg-no-trailing-crlf-found-in-http-header
+                headers = [
+                        f"-headers '{k}: {v}'$'\r\n'"
+                        for (k, v) in
+                        metadata["http_headers"].items()
+                        ]
         except DownloadError as e:
             logger.error(f"Error while running yt-dlp: {e}")
             raise RuntimeError(f"yt-dlp error: {_clean_err(e)}") from e
@@ -137,6 +148,8 @@ class Track:
                         duration=entry.get("duration"),
                         requested_by=requested_by,
                         streaming_url=None,
+                        ytdlp_headers=headers,
+                        
                     )
                     for entry in metadata["entries"]
                     if entry
@@ -148,6 +161,7 @@ class Track:
                     streaming_url=metadata["url"],
                     duration=metadata.get("duration"),
                     requested_by=requested_by,
+                    ytdlp_headers=headers,
                 )
         except KeyError:
             logger.error("Incomplete data returned, missing URL")
@@ -172,12 +186,23 @@ class Track:
                 return "yt-dlp returned no data"
 
             self.streaming_url = result["url"]
+            if result["http_headers"]:
+                # the $\r\n is for this
+                # https://superuser.com/questions/1399091/ffmpeg-no-trailing-crlf-found-in-http-header
+                self.ytdlp_headers = [f"-headers '{k}: {v}'$'\r\n'"
+                                      for (k, v) in
+                                      result["http_headers"].items()]
+            elif not self.ytdlp_headers:
+                logging.getLogger("yt-dlp").warning("not using http_headers")
 
         assert self.streaming_url is not None
         real_source = FFmpegPCMAudio(
             self.streaming_url,
-            before_options=FFMPEG_BEFORE_OPTIONS,
+            before_options=" ".join(
+                [FFMPEG_BEFORE_OPTIONS, *self.ytdlp_headers]
+                ),
         )
+        
         source = SeekableAudioSource(real_source)
 
         self.memoized_stream = source
@@ -213,8 +238,13 @@ class Track:
         source = SeekableAudioSource(
             FFmpegPCMAudio(
                 self.streaming_url,
-                before_options=FFMPEG_BEFORE_OPTIONS
-                + (f" -ss {seek_time}" if seek_time > 0 else ""),
+                before_options=" ".join(
+                    [
+                        FFMPEG_BEFORE_OPTIONS,
+                        *self.ytdlp_headers,
+                        f" -ss {seek_time}" if seek_time > 0 else ""
+                    ]
+                )
             )
         )
         source.play_location = max(seek_time, 0.0)
