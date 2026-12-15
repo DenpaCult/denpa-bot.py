@@ -2,6 +2,10 @@ import logging
 import traceback
 from datetime import UTC, datetime, timedelta
 
+from base.config import Config
+from base.database import db
+from base.utils import message_channel, msg_embed
+from dao.cringe_dao import CringeDAO
 from discord import (
     Forbidden,
     HTTPException,
@@ -10,11 +14,6 @@ from discord import (
     TextChannel,
 )
 from discord.ext.commands import Bot, Cog
-
-from base.config import Config
-from base.database import db
-from base.utils import message_channel, msg_embed
-from dao.cringe_dao import CringeDAO
 from models.cringe import CringeMessage
 
 # TODO: DRY. Make ;;wood and ;;cringe reuse a decent amt. of code

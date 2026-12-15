@@ -2,9 +2,8 @@ import logging
 import re
 
 import discord
-from discord.ext.commands import Bot, Cog
-
 from base.config import Config
+from discord.ext.commands import Bot, Cog
 
 
 class AutoReact(Cog):
@@ -17,11 +16,15 @@ class AutoReact(Cog):
         if message.guild is None:
             return  # DMs
 
+        if message.author == self.bot.user:
+            return
+
         cfg = await Config.load(message.guild.id)
 
         pairs: list[tuple[re.Pattern[str], str]] = [
             compile_regex("take", cfg.emoji.take),
             compile_regex("same", cfg.emoji.same),
+            (re.compile(r"\brap(e[ds]?|ing|ists?)\b", re.IGNORECASE), cfg.emoji.cringe),
         ]
 
         for pat, emoji in pairs:
@@ -38,6 +41,7 @@ async def setup(bot: Bot):
     await bot.add_cog(AutoReact(bot))
 
 
+# FIXME(kajo): this is too specialized
 def compile_regex(text: str, emoji: str) -> tuple[re.Pattern[str], str]:
     m = re.compile(r"\W*".join(list(text)), re.IGNORECASE)
     return (m, emoji)
