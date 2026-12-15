@@ -1,11 +1,10 @@
 import logging
 import random
 
+from base.config import Config
 from discord import Colour, Guild
 from discord.ext import tasks
 from discord.ext.commands import Bot, Cog
-
-from base.config import Config
 
 
 class KokoRainbow(Cog):

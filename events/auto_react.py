@@ -2,9 +2,8 @@ import logging
 import re
 
 import discord
-from discord.ext.commands import Bot, Cog
-
 from base.config import Config
+from discord.ext.commands import Bot, Cog
 
 
 class AutoReact(Cog):

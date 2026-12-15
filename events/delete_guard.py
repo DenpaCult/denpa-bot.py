@@ -1,12 +1,11 @@
 import logging
 
-from discord import Guild, Member, Message, TextChannel
-from discord.ext import commands
-
 from base.config import Config
 from base.database import db
 from base.utils import msg_embed
 from dao.deleteguard_dao import DeleteGuardDAO
+from discord import Guild, Member, Message, TextChannel
+from discord.ext import commands
 from models.delete_guard import GuardedUser
 
 # FIXME(kajo): Need to access raw event due to ability to edit old mesasges (before bot init)
@@ -53,7 +52,7 @@ class DeleteGuardEvent(commands.Cog):
 
         assert isinstance(before.guild, Guild)
 
-        # Discord will fire this event when it adds a link preview, even if the content is unchanged. 
+        # Discord will fire this event when it adds a link preview, even if the content is unchanged.
         if before.content == after.content:
             return
 
